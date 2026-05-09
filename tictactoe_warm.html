@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.2"></script>
+    <title>Tres en Raya - IA Invencible</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;700&display=swap');
+        
+        :root {
+            --bg-color: #faf8f5;
+            --accent-warm: #d96a4a;
+            --secondary-warm: #e6a15c;
+            --text-color: #5d5754;
+            --cell-bg: #ffffff;
+            --border-color: #e3dcd3;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Outfit', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        h1 { color: var(--accent-warm); margin-bottom: 0.5rem; font-weight: 700; }
+        .subtitle { margin-bottom: 2rem; color: #a39e99; font-size: 0.9rem; }
+
+        .game-container {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            grid-template-rows: repeat(3, 100px);
+            gap: 10px;
+            background: #dcd7cf;
+            padding: 10px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+        }
+
+        .cell {
+            background-color: var(--cell-bg);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .cell:hover { background-color: #fffaf0; }
+        .cell.x { color: #4a90d9; }
+        .cell.o { color: var(--accent-warm); }
+
+        .controls { margin-top: 2rem; display: flex; gap: 15px; }
+        
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 25px;
+            background-color: var(--accent-warm);
+            color: white;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.2s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        button:hover { background-color: #c45d3f; transform: translateY(-2px); }
+        button.secondary { background-color: var(--secondary-warm); }
+
+        #status { margin-top: 20px; font-weight: 600; }
+
+
+        #verificacion {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+        }
+        #juego { display: none; flex-direction: column; align-items: center; }
+        video { border-radius: 12px; border: 3px solid var(--border-color); width: 300px; }
+        #msg-camara { font-weight: 600; color: var(--accent-warm); font-size: 1rem; }
+    </style>
+</head>
+<body>
+
+    <!-- PANTALLA 1: Cámara (se ve primero) -->
+    <div id="verificacion">
+        <h1>Tres en Raya</h1>
+        <p class="subtitle">Verifica que eres humano para jugar</p>
+        <video id="camara" autoplay muted playsinline></video>
+        <p id="msg-camara">🔍 Buscando persona real...</p>
+    </div>
+
+    <!-- PANTALLA 2: Juego (oculto al inicio) -->
+    <div id="juego">
+        <h1>Tres en Raya</h1>
+        <p class="subtitle">Motor invencible con Poda Alfa-Beta</p>
+
+        <div class="game-container" id="board">
+            <div class="cell" onclick="makeMove(0)" id="c0"></div>
+            <div class="cell" onclick="makeMove(1)" id="c1"></div>
+            <div class="cell" onclick="makeMove(2)" id="c2"></div>
+            <div class="cell" onclick="makeMove(3)" id="c3"></div>
+            <div class="cell" onclick="makeMove(4)" id="c4"></div>
+            <div class="cell" onclick="makeMove(5)" id="c5"></div>
+            <div class="cell" onclick="makeMove(6)" id="c6"></div>
+            <div class="cell" onclick="makeMove(7)" id="c7"></div>
+            <div class="cell" onclick="makeMove(8)" id="c8"></div>
+        </div>
+
+        <div id="status">Tu turno (X)</div>
+
+        <div class="controls">
+            <button onclick="resetGame()">Reiniciar</button>
+        </div>
+
+    </div>
+
+    <script>
+        let board = Array(9).fill('');
+        let gameActive = true;
+
+        function checkWinner(b) {
+            const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            for (let [a,b1,c] of lines) {
+                if (b[a] && b[a] === b[b1] && b[a] === b[c]) return b[a];
+            }
+            return b.includes('') ? null : 'empate';
+        }
+
+        function minimax(b, depth, isMaximizing, alpha, beta) {
+            const winner = checkWinner(b);
+            if (winner === 'O') return 10 - depth;
+            if (winner === 'X') return depth - 10;
+            if (winner === 'empate') return 0;
+
+            if (isMaximizing) {
+                let maxEval = -Infinity;
+                for (let i = 0; i < 9; i++) {
+                    if (b[i] === '') {
+                        b[i] = 'O';
+                        let puntuaciones = minimax(b, depth + 1, false, alpha, beta);
+                        b[i] = '';
+                        maxEval = Math.max(maxEval, eval);
+                        alpha = Math.max(alpha, puntuaciones);
+                        if (beta <= alpha) break;
+                    }
+                }
+                return maxEval;
+            } else {
+                let minEval = Infinity;
+                for (let i = 0; i < 9; i++) {
+                    if (b[i] === '') {
+                        b[i] = 'X';
+                        let puntuaciones = minimax(b, depth + 1, true, alpha, beta);
+                        b[i] = '';
+                        minEval = Math.min(minEval, puntuaciones);
+                        beta = Math.min(beta, eval);
+                        if (beta <= alpha) break;
+                    }
+                }
+                return minEval;
+            }
+        }
+
+        function getBestMove() {
+            let bestVal = -Infinity;
+            let move = -1;
+            for (let i = 0; i < 9; i++) {
+                if (board[i] === '') {
+                    board[i] = 'O';
+                    let moveVal = minimax(board, 0, false, -Infinity, Infinity);
+                    board[i] = '';
+                    if (moveVal > bestVal) {
+                        bestVal = moveVal;
+                        move = i;
+                    }
+                }
+            }
+            return move;
+        }
+
+        function makeMove(i) {
+            if (!gameActive || board[i] !== '') return;
+            
+            board[i] = 'X';
+            document.getElementById('c' + i).textContent = 'X';
+            document.getElementById('c' + i).classList.add('x');
+            
+            if (checkWinner(board)) {
+                endGame();
+                return;
+            }
+
+            // IA Move
+            let aiMove = getBestMove();
+            if (aiMove !== -1) {
+                board[aiMove] = 'O';
+                document.getElementById('c' + aiMove).textContent = 'O';
+                document.getElementById('c' + aiMove).classList.add('o');
+            }
+
+            if (checkWinner(board)) endGame();
+        }
+
+        function endGame() {
+            gameActive = false;
+            const winner = checkWinner(board);
+            document.getElementById('status').textContent = winner === 'empate' ? '¡Es un empate!' : (winner === 'O' ? '¡La IA te ha ganado!' : '¡Ganaste!');
+        }
+
+        function resetGame() {
+            board = Array(9).fill('');
+            gameActive = true;
+            document.getElementById('status').textContent = 'Tu turno (X)';
+            for(let i=0; i<9; i++) {
+                const cell = document.getElementById('c' + i);
+                cell.textContent = '';
+                cell.className = 'cell';
+            }
+        }
+    </script>
+
+    <script>
+        async function iniciarVerificacion() {
+            const video = document.getElementById('camara');
+            
+            // Solicita acceso a la cámara
+            const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+            video.srcObject = stream;
+
+            // Carga el modelo de detección
+            const msg = document.getElementById('msg-camara');
+            msg.textContent = '⏳ Cargando modelo de detección...';
+            const modelo = await cocoSsd.load();
+            msg.textContent = '🔍 Buscando persona real...';
+
+            // Analiza cada segundo
+            const intervalo = setInterval(async () => {
+                const predicciones = await modelo.detect(video);
+                const hayPersona = predicciones.some(p => p.class === 'person' && p.score > 0.6);
+
+                if (hayPersona) {
+                    clearInterval(intervalo);
+                    stream.getTracks().forEach(t => t.stop()); // apaga la cámara
+                    document.getElementById('verificacion').style.display = 'none';
+                    document.getElementById('juego').style.display = 'flex';
+                } else {
+                    msg.textContent = '❌ No se detecta persona, acércate a la cámara...';
+                }
+            }, 1000);
+        }
+
+        iniciarVerificacion();
+    </script>
+</body>
+</html>
